@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Modifier la commande</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#fff);--fg:var(--tg-theme-text-color,#111);--hint:var(--tg-theme-hint-color,#888);
+--sec:var(--tg-theme-secondary-bg-color,#f2f2f5);--btn:var(--tg-theme-button-color,#2481cc);--btnfg:var(--tg-theme-button-text-color,#fff);
+--danger:var(--tg-theme-destructive-text-color,#d33)}
+*{box-sizing:border-box}
+body{margin:0;padding:14px 14px 96px;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+h1{font-size:18px;font-weight:600;margin:0 0 8px}
+.orig{font-size:13px;color:var(--hint);background:var(--sec);border-radius:10px;padding:8px 10px;white-space:pre-wrap;margin-bottom:6px;unicode-bidi:plaintext}
+label{display:block;font-size:13px;color:var(--hint);margin:14px 0 5px}
+input,select{width:100%;font-size:16px;padding:11px 12px;border:1px solid transparent;border-radius:10px;background:var(--sec);color:var(--fg);outline:none;unicode-bidi:plaintext}
+input:focus,select:focus{border-color:var(--btn)}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;font-size:15px;padding:11px;border-radius:10px;border:1px solid var(--sec);background:var(--sec);color:var(--fg)}
+.seg button.on{background:var(--btn);color:var(--btnfg);border-color:var(--btn)}
+.seg button:disabled{opacity:.4}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{font-size:13px;padding:6px 10px;border-radius:16px;border:1px solid var(--hint);background:transparent;color:var(--fg)}
+.info{font-size:13px;color:var(--hint);margin-top:5px}
+.err{font-size:13px;color:var(--danger);margin-top:5px;min-height:0}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 14px 14px;background:var(--bg);border-top:1px solid var(--sec)}
+.bar button{flex:1;font-size:16px;padding:13px;border:0;border-radius:12px}
+#b-save{background:var(--sec);color:var(--fg)}
+#b-ok{background:var(--btn);color:var(--btnfg)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<h1 id="titre">Commande</h1>
+<div class="orig" id="orig"></div>
+
+<label for="nom">Nom et prénom</label>
+<input id="nom" dir="auto" autocomplete="off">
+<div class="err" id="e-nom"></div>
+
+<label for="tel">Téléphone</label>
+<input id="tel" inputmode="tel" autocomplete="off">
+<div class="err" id="e-tel"></div>
+
+<label for="tel2">Téléphone 2 (facultatif)</label>
+<input id="tel2" inputmode="tel" autocomplete="off">
+<div class="err" id="e-tel2"></div>
+
+<label for="wil">Wilaya</label>
+<select id="wil"></select>
+
+<label>Livraison</label>
+<div class="seg"><button type="button" id="l-b">🏢 Bureau</button><button type="button" id="l-d">🏠 Domicile</button></div>
+<div class="info" id="nobur"></div>
+
+<div id="z-bur">
+  <label for="bur">Bureau Aranex</label>
+  <select id="bur"></select>
+  <div class="info" id="bur-adr"></div>
+</div>
+
+<div id="z-com">
+  <label for="com">Commune</label>
+  <input id="com" dir="auto" autocomplete="off">
+</div>
+
+<label for="adr">Adresse</label>
+<input id="adr" dir="auto" autocomplete="off">
+<div class="info">Laisser vide = adresse automatique</div>
+
+<label for="prod">Produit</label>
+<input id="prod" dir="auto" autocomplete="off">
+<div class="chips" id="c-prod"></div>
+
+<label for="mt">Montant (DA)</label>
+<input id="mt" inputmode="numeric" autocomplete="off">
+<div class="chips" id="c-mt"></div>
+<div class="err" id="e-mt"></div>
+
+<div class="bar">
+  <button type="button" id="b-save">💾 Enregistrer</button>
+  <button type="button" id="b-ok">✅ Enregistrer et valider</button>
+</div>
+
+<script>
+const WILAYAS = [[1, "Adrar"], [2, "Chlef"], [3, "Laghouat"], [4, "Oum El Bouaghi"], [5, "Batna"], [6, "Béjaïa"], [7, "Biskra"], [8, "Béchar"], [9, "Blida"], [10, "Bouira"], [11, "Tamanrasset"], [12, "Tébessa"], [13, "Tlemcen"], [14, "Tiaret"], [15, "Tizi Ouzou"], [16, "Alger"], [17, "Djelfa"], [18, "Jijel"], [19, "Sétif"], [20, "Saïda"], [21, "Skikda"], [22, "Sidi Bel Abbès"], [23, "Annaba"], [24, "Guelma"], [25, "Constantine"], [26, "Médéa"], [27, "Mostaganem"], [28, "M'Sila"], [29, "Mascara"], [30, "Ouargla"], [31, "Oran"], [32, "El Bayadh"], [33, "Illizi"], [34, "Bordj Bou Arréridj"], [35, "Boumerdès"], [36, "El Tarf"], [37, "Tindouf"], [38, "Tissemsilt"], [39, "El Oued"], [40, "Khenchela"], [41, "Souk Ahras"], [42, "Tipaza"], [43, "Mila"], [44, "Aïn Defla"], [45, "Naâma"], [46, "Aïn Témouchent"], [47, "Ghardaïa"], [48, "Relizane"], [49, "Timimoun"], [50, "Bordj Badji Mokhtar"], [51, "Ouled Djellal"], [52, "Béni Abbès"], [53, "In Salah"], [54, "In Guezzam"], [55, "Touggourt"], [56, "Djanet"], [57, "El M'Ghair"], [58, "El Meniaa"]];
+const BUREAUX = [[0, 1, "Station Adrar", "Adrar", "حي سقوان قرب مسجد الامام المغيلي (اقوجيل)", true], [1, 2, "Station Chlef", "Chlef", "City Chérifi Derrière Aqua Number One, Chlef", true], [2, 3, "Station Laghouat", "Laghouat", "حي الوئام مقابل حمام الاندلس طريق الطفولة المسعفة", true], [3, 4, "Station Ain Fakroun", "Ain Fekroune", "شارع اول نوفمبر عين فكرون", true], [4, 4, "Station Oum Boughi", "Ain M'lila", "عين مليلة طريق ثانوية مساس مقابل صيدلية حركات", true], [5, 5, "Station Barika", "Barika", "Rue Martyr Nawis Masoud, derrière la Sécurité Militaire", true], [6, 5, "Station Batna", "Batna", "مكتب باتنة مقابل قصر العدالة عمارة 126 مسكن", true], [7, 6, "Station Béjaia", "Bejaia", "Bureau edimco en face justice administrative Béjaïa", true], [8, 7, "Station Biskra", "Biskra", "حمام الصالحين . 20 اوت 1955", true], [9, 8, "Station Bechar", "Bechar", "حي 220 بالقرب من مسجد مالك بن نبي", true], [10, 9, "Station Blida", "Blida", "Avenue Kritli Moukhtar Blida", true], [11, 10, "Station Bouira", "Bouira", "شارع النهج الكبير جيزي القديمة طريق قاعة الحفلات شيخي", true], [12, 11, "Station Tamanrasset", "Tamanrasset", "صورو معلمين بجانب مخبزة السطايفي", true], [13, 12, "Station Tebessa", "Tebessa", "Lotissement Dounia (à côté Ex SNTV), Tebessa", true], [14, 13, "Station Tlemcen", "Tlemcen", "شارع المحكمة", true], [15, 14, "Station Tiaret", "Tiaret", "Cité 303 Logements en face les Finances", true], [16, 15, "Station Tizi Ouzou", "Tizi Ouzou", "Local N01 RDC côté gauche Frères Aylis, Boulevard Ameyoud", true], [17, 16, "Station Alger Kouba", "Kouba", "Cité AADL Baraki", true], [18, 16, "Alger Bab Zouar", "Bab Ezzouar", "Douzi Bab Ezzouar", true], [19, 16, "Alger Reghaia", "Reghaia", "منطقة عميروش حي 692 مسكن LSP العمارة A1", true], [20, 16, "Station Alger Sidi Moussa", "Sidi Moussa", "Sidi Moussa Alger", true], [21, 17, "Station Djelfa", "Djelfa", "Djelfa Centre Ville", true], [22, 18, "Station Jijel", "Jijel", "Camp Chevalier, descente des Choualaa, en face Pronto Parfum", true], [23, 19, "Station Sétif", "Setif", "Cité Hidhab 130 Lgts LPA BT 04 N°73, Sétif", true], [24, 19, "Station El Eulma", "El Eulma", "حي تساهمي القديم بالقرب من مسجد الشافعي وراء فندق الريف", true], [25, 20, "Station Saïda", "Saida", "Cité 400 à côté de la DAS", true], [26, 21, "Station Skikda", "Skikda", "حي علي عبد النور بناية رقم 03", true], [27, 22, "Station Sidi Bel Abbès", "Sidi Bel Abbes", "Benhamouda en face l'école Feraoune Miloude", true], [28, 23, "Station Annaba", "Annaba", "Cité 5 Juillet (les Hongrois) en face la poste", true], [29, 24, "Station Guelma", "Guelma", "نهج العربي بن مهيدي، تحت الفرع البلدي وسط المدينة", true], [30, 25, "Station Constantine Nouvelle", "Constantine", "حي 352 مسكن عمارة 10 علي منجلي", true], [31, 25, "Station Constantine (El Khroub)", "El Khroub", "المنطقة الحرفية شيهاني بشير مقابل مركز الضرائب الجديد", true], [32, 26, "Station Medea", "Medea", "طريق بوشو تحت مطعم نوميديا", true], [33, 27, "Station Mostaganem", "Mostaganem", "Rond-point douane Salamandre", true], [34, 28, "Station M'sila Centre", "M'sila", "مكتب مسيلة بجوار ادارة السجون وسط المدينة", true], [35, 29, "Station Mascara", "Mascara", "Mascara centre", true], [36, 30, "Station Ouargla", "Ouargla", "حي النصر خفجي وراء مكتب بريد", true], [37, 31, "Station Oran", "Oran", "حي العقيد لطفي بالقرب من مسجد مالك بن نبي بجانب صيدلية العقيد", true], [38, 32, "Station El Bayadh", "El Bayadh", "Autoroute Sid Haj Bahous en face pharmacie Lahouel", true], [39, 34, "Station BBA", "Bordj Bou Arreridj", "Cité Djebas (à côté Bazar Tayba), Bordj Bou Arreridj", true], [40, 35, "Station Boumerdes", "Boumerdes", "حي 11 ديسمبر بومرداس (كوبيراتيف)", true], [41, 36, "Station El Tarf", "El Tarf", "STOP DESK NON DISPONIBLE", false], [42, 38, "Station Tissemsilt", "Tissemsilt", "Cité 200 Tissemsilt", true], [43, 39, "Station El Oued", "El Oued", "حي سروطي بالقرب من وكالة ooredoo", true], [44, 40, "Station Khenchela", "Khenchela", "طريق العيزار مقابل سوبيرات قسام خنشلة", true], [45, 41, "Station Souk Ahras", "Souk Ahras", "Jnen Toufah (Masdjid El Nour)", true], [46, 42, "Station Tipaza", "Tipaza", "Cité 80 logements évolutif num 53 Tipaza", true], [47, 43, "Station Tadjenanet", "Tadjenanet", "حي 18 فيفري طريق الليسي القديم مقابل قهوة جيروم", true], [48, 43, "Station Ferdjioua", "Ferdjioua", "شارع البشير بواللزازن بجانب سوبيرات زهرونة", true], [49, 43, "Station Mila", "Mila", "L'académie exacte en face CEM Chninba Houcine", true], [50, 44, "Station Ain Defla", "Ain Defla", "Ain Defla centre ville cité Chaouel à côté de taxi Issam", true], [51, 45, "Station Naama", "Mecheria", "شارع صالحي طيب حي خميستي مقابل حديقة فلسطين", true], [52, 46, "Station Ain Témouchent", "Ain Temouchent", "المنطقة الحضرية 04 حي الزيتون رقم 30", true], [53, 47, "Station Ghardaia", "Ghardaia", "سوق الحطب مقابل ابتدائية العقيد لطفي غرداية", true], [54, 48, "Station Relizane", "Relizane", "حي الوافي غليزان", true], [55, 49, "Station Timimoun", "Timimoun", "حي قوبا مقابل عيادة أمراض القلب", true], [56, 52, "Station Beni Abbes", "Beni Abbes", "STOP DESK NON DISPONIBLE", false], [57, 55, "Station Touggourt", "Touggourt", "كتلة 357 رقم 04 بني أسود تبسبست تقرت", true], [58, 57, "Station El M'Ghair", "El M'ghair", "حي 19 مارس مقابل ابتدائية شهرة موسى", true], [59, 58, "Station El Menia", "El Meniaa", "حي القصر القديم اولاد عائشة امام القصر القديم", true]];
+const $ = id => document.getElementById(id);
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+function decode(s) {
+  s = (s || "").replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  const bin = atob(s);
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+}
+let d = {};
+try { d = decode(new URLSearchParams(location.search).get("d")); } catch (e) { d = {}; }
+
+let liv = d.l || "d";
+let montantAuto = !!d.ma;
+const frais = Number(d.f || 0);
+const defaut = Number(d.md || 3000);
+
+$("titre").textContent = "Commande " + (d.k || "");
+$("orig").textContent = d.o || "";
+if (!d.o) $("orig").classList.add("hidden");
+$("nom").value = d.n || "";
+$("tel").value = d.t || "";
+$("tel2").value = d.t2 || "";
+$("com").value = d.c || "";
+$("adr").value = d.a || "";
+$("prod").value = d.p || "";
+$("mt").value = d.m || "";
+
+const ws = $("wil");
+ws.innerHTML = '<option value="">— choisir —</option>' +
+  WILAYAS.map(([c, n]) => `<option value="${c}">${String(c).padStart(2, "0")} - ${n}</option>`).join("");
+ws.value = d.w || "";
+
+(d.pc || []).forEach(p => addChip("c-prod", p, () => { $("prod").value = p; }));
+(d.q || []).forEach(m => addChip("c-mt", m + " DA", () => { $("mt").value = m; montantAuto = false; }));
+function addChip(zone, txt, fn) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = txt; b.onclick = fn; $(zone).appendChild(b);
+}
+
+function bureauxWilaya() { return BUREAUX.filter(b => b[1] === Number(ws.value) && b[5]); }
+
+function majBureaux(garder) {
+  const liste = bureauxWilaya();
+  const bs = $("bur");
+  const avant = garder ? (d.b ?? "") : bs.value;
+  bs.innerHTML = liste.map(b => `<option value="${b[0]}">${b[2]} (${b[3]})</option>`).join("");
+  if (liste.some(b => String(b[0]) === String(avant))) bs.value = String(avant);
+  $("l-b").disabled = liste.length === 0;
+  $("nobur").textContent = ws.value && liste.length === 0 ? "Pas de bureau Aranex dans cette wilaya : livraison à domicile." : "";
+  if (liste.length === 0 && liv === "b") setLiv("d");
+  majAffichage();
+}
+
+function setLiv(x) {
+  liv = x;
+  $("l-b").classList.toggle("on", x === "b");
+  $("l-d").classList.toggle("on", x === "d");
+  if (montantAuto) $("mt").value = defaut + (x === "d" ? frais : 0);
+  majAffichage();
+}
+
+function majAffichage() {
+  const bur = liv === "b";
+  $("z-bur").classList.toggle("hidden", !bur);
+  $("z-com").classList.toggle("hidden", bur);
+  const b = BUREAUX.find(x => String(x[0]) === $("bur").value);
+  $("bur-adr").textContent = bur && b ? b[4] : "";
+  const w = WILAYAS.find(x => x[0] === Number(ws.value));
+  $("adr").placeholder = bur && b ? `${b[2]} - ${b[4]}` : ($("com").value || (w ? w[1] : ""));
+  $("com").placeholder = w ? w[1] : "";
+}
+
+ws.onchange = () => majBureaux(false);
+$("bur").onchange = majAffichage;
+$("com").oninput = majAffichage;
+$("mt").oninput = () => { montantAuto = false; $("e-mt").textContent = ""; };
+$("l-b").onclick = () => setLiv("b");
+$("l-d").onclick = () => setLiv("d");
+["nom", "tel", "tel2"].forEach(id => $(id).oninput = () => { $("e-" + id).textContent = ""; });
+
+majBureaux(true);
+setLiv(liv);
+
+function telOk(v) {
+  v = v.replace(/[\s.\-]/g, "").replace(/^(\+213|00213)/, "0");
+  if (/^[5-7]\d{8}$/.test(v)) v = "0" + v;
+  return /^0[5-7]\d{8}$/.test(v) ? v : null;
+}
+
+function envoyer(action) {
+  let ok = true;
+  const nom = $("nom").value.trim();
+  const tel = telOk($("tel").value);
+  const t2brut = $("tel2").value.trim();
+  const tel2 = t2brut ? telOk(t2brut) : "";
+  const mt = parseInt(($("mt").value || "").replace(/\D/g, ""), 10);
+  if (!nom) { $("e-nom").textContent = "Écris le nom."; ok = false; }
+  if (!tel) { $("e-tel").textContent = "Numéro invalide (ex : 0661234567)."; ok = false; }
+  if (t2brut && !tel2) { $("e-tel2").textContent = "Numéro invalide."; ok = false; }
+  if (!(mt > 0)) { $("e-mt").textContent = "Écris un montant."; ok = false; }
+  if (!ws.value) { ok = false; ws.focus(); }
+  if (!ok) { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("error"); return; }
+  const data = {
+    u: d.u, action, n: nom, t: tel, t2: tel2 || "", w: Number(ws.value),
+    l: liv, b: liv === "b" && $("bur").value !== "" ? Number($("bur").value) : null,
+    c: $("com").value.trim(), a: $("adr").value.trim(), p: $("prod").value.trim(),
+    m: mt, ma: montantAuto
+  };
+  const json = JSON.stringify(data);
+  if (tg && tg.sendData && tg.initData !== undefined) { tg.sendData(json); }
+  else { alert("Aperçu hors Telegram :\n" + json); }
+}
+$("b-save").onclick = () => envoyer("save");
+$("b-ok").onclick = () => envoyer("valider");
+</script>
+</body>
+</html>
