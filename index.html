@@ -67,7 +67,7 @@ input:focus,select:focus{border-color:var(--btn)}
 
 <label for="adr">Adresse</label>
 <input id="adr" dir="auto" autocomplete="off">
-<div class="info">Laisser vide = adresse automatique</div>
+<div class="info">Bureau : « sd » automatiquement. Domicile : l'adresse, ou « ad » si vide.</div>
 
 <label for="prod">Produit</label>
 <input id="prod" dir="auto" autocomplete="off">
@@ -103,6 +103,12 @@ let liv = d.l || "d";
 let montantAuto = !!d.ma;
 const frais = Number(d.f || 0);
 const defaut = Number(d.md || 3000);
+const PL = d.pl || {};
+function prixAuto() {
+  const m = /(\d+)\s*L\b/i.exec($("prod").value);
+  const base = (m && PL[m[1]]) || defaut;
+  return base + (liv === "d" ? frais : 0);
+}
 
 $("titre").textContent = "Commande " + (d.k || "");
 $("orig").textContent = d.o || "";
@@ -120,8 +126,8 @@ ws.innerHTML = '<option value="">— choisir —</option>' +
   WILAYAS.map(([c, n]) => `<option value="${c}">${String(c).padStart(2, "0")} - ${n}</option>`).join("");
 ws.value = d.w || "";
 
-(d.pc || []).forEach(p => addChip("c-prod", p, () => { $("prod").value = p; }));
-(d.q || []).forEach(m => addChip("c-mt", m + " DA", () => { $("mt").value = m; montantAuto = false; }));
+(d.pc || []).forEach(p => addChip("c-prod", p, () => { $("prod").value = p; if (montantAuto) $("mt").value = prixAuto(); }));
+(d.q || []).forEach(m => addChip("c-mt", String(m), () => { $("mt").value = m; montantAuto = false; }));
 function addChip(zone, txt, fn) {
   const b = document.createElement("button"); b.type = "button"; b.textContent = txt; b.onclick = fn; $(zone).appendChild(b);
 }
@@ -144,7 +150,7 @@ function setLiv(x) {
   liv = x;
   $("l-b").classList.toggle("on", x === "b");
   $("l-d").classList.toggle("on", x === "d");
-  if (montantAuto) $("mt").value = defaut + (x === "d" ? frais : 0);
+  if (montantAuto) $("mt").value = prixAuto();
   majAffichage();
 }
 
@@ -155,13 +161,16 @@ function majAffichage() {
   const b = BUREAUX.find(x => String(x[0]) === $("bur").value);
   $("bur-adr").textContent = bur && b ? b[4] : "";
   const w = WILAYAS.find(x => x[0] === Number(ws.value));
-  $("adr").placeholder = bur && b ? `${b[2]} - ${b[4]}` : ($("com").value || (w ? w[1] : ""));
+  $("adr").placeholder = bur ? "sd" : "ad";
+  $("adr").disabled = bur;
+  if (bur) $("adr").value = "";
   $("com").placeholder = w ? w[1] : "";
 }
 
 ws.onchange = () => majBureaux(false);
 $("bur").onchange = majAffichage;
 $("com").oninput = majAffichage;
+$("prod").oninput = () => { if (montantAuto) $("mt").value = prixAuto(); };
 $("mt").oninput = () => { montantAuto = false; $("e-mt").textContent = ""; };
 $("l-b").onclick = () => setLiv("b");
 $("l-d").onclick = () => setLiv("d");
